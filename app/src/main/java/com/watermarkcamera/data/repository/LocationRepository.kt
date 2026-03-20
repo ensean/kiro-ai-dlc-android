@@ -58,13 +58,22 @@ class LocationRepository @Inject constructor(
             try {
                 val cts = CancellationTokenSource()
                 fusedLocationClient.getCurrentLocation(
-                    Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+                    Priority.PRIORITY_HIGH_ACCURACY,
                     cts.token
                 ).addOnSuccessListener { location ->
                     if (location != null) {
                         cont.resume(Pair(location.latitude, location.longitude))
                     } else {
-                        cont.resume(null)
+                        // Fallback to lastLocation only if getCurrentLocation returns null
+                        fusedLocationClient.lastLocation
+                            .addOnSuccessListener { lastLoc ->
+                                if (lastLoc != null) {
+                                    cont.resume(Pair(lastLoc.latitude, lastLoc.longitude))
+                                } else {
+                                    cont.resume(null)
+                                }
+                            }
+                            .addOnFailureListener { cont.resume(null) }
                     }
                 }.addOnFailureListener {
                     cont.resume(null)

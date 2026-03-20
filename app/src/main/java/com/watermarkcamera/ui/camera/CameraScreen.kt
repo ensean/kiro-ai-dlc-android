@@ -69,11 +69,26 @@ fun CameraScreen(
     LaunchedEffect(Unit) {
         permissionsState.launchMultiplePermissionRequest()
         viewModel.loadCustomText(context)
-    }
-
-    LaunchedEffect(permissionsState.allPermissionsGranted) {
+        // Initial location refresh
         if (PermissionHelper.hasLocationPermission(context)) {
             viewModel.refreshLocation()
+        }
+    }
+
+    // Refresh location when permissions change
+    LaunchedEffect(permissionsState.allPermissionsGranted, permissionsState.revokedPermissions.size) {
+        if (PermissionHelper.hasLocationPermission(context)) {
+            viewModel.refreshLocation()
+        }
+    }
+
+    // Periodically refresh location every 30 seconds
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            if (PermissionHelper.hasLocationPermission(context)) {
+                viewModel.refreshLocation()
+            }
         }
     }
 
@@ -186,9 +201,7 @@ private fun WatermarkOverlay(
     customText: String,
     modifier: Modifier = Modifier
 ) {
-    val timestamp = remember {
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
-    }
+    val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
     val locationText = when (locationState) {
         is LocationState.Success -> locationState.address ?: "${String.format(Locale.US, "%.4f", locationState.lat)}, ${String.format(Locale.US, "%.4f", locationState.lng)}"
         is LocationState.Loading -> "定位中..."
